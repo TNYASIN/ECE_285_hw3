@@ -1,8 +1,5 @@
-% ECE 285 HW3 report. Two pages, NeurIPS format.
-% Put the NeurIPS style file next to this .tex: download "neurips_2025.sty" from the
-% NeurIPS 2025 call-for-papers page, or start an Overleaf project from the NeurIPS template
-% and paste this body in. Red \todo{...} marks are the only things left to fill in;
-% search for "todo" before submitting.
+% ECE 285 HW3 report. Two pages, NeurIPS format. Compile with neurips_2025.sty and the
+% four figures (real.png, samples.png, cosine.png, loss_curve.pdf) in this folder.
 \documentclass{article}
 \usepackage[final]{neurips_2025}   % [final] shows your name; course reports are not anonymous
 \usepackage[utf8]{inputenc}
@@ -11,7 +8,7 @@
 \newcommand{\todo}[1]{\textcolor{red}{#1}}
 
 \title{Denoising Diffusion Models for Histopathology Image Synthesis}
-\author{Your Name \\ ECE 285, UC San Diego \\ \texttt{you@ucsd.edu}}
+\author{Tanya Sinha \\ ECE 285, UC San Diego \\ \texttt{tsinha@ucsd.edu}}
 
 \begin{document}
 \maketitle
@@ -30,9 +27,8 @@ $\bar\alpha_t=\prod_{s\le t}(1-\beta_s)$, and learns the reverse process by trai
 $\epsilon_\theta$ to predict the added noise:
 $L_{\text{simple}}=\mathbb{E}_{t,x_0,\epsilon}\lVert\epsilon-\epsilon_\theta(\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\,\epsilon,\,t)\rVert^2$.
 $\epsilon_\theta$ is a U-Net with residual blocks, sinusoidal timestep embeddings, GroupNorm and
-self-attention at $16\times16$. We sample with the ancestral DDPM sampler ($T$ steps) and, for the
-quantitative evaluation, with the deterministic DDIM sampler~\cite{song2021} (100 steps), which uses the
-same trained network. Weights are averaged with an exponential moving average (EMA) for sampling.
+self-attention at $16\times16$. All results use the deterministic DDIM sampler~\cite{song2021} with 100 steps,
+which uses the same trained network as ancestral DDPM sampling ($T$ steps, also implemented). Weights are averaged with an exponential moving average (EMA) for sampling.
 
 \section{Experimental setup}
 Images were resized (shorter side) and center-cropped to $64\times64$, scaled to $[-1,1]$, and augmented
@@ -58,12 +54,11 @@ EMA decay & 0.999 & Grad. clip / precision & 1.0 / fp16 AMP \\
 \section{Results}
 \textbf{Training loss.} Figure~\ref{fig:loss} shows $L_{\text{simple}}$ per step. The epoch-average loss
 falls quickly from 0.99 in the first epoch to 0.056 by epoch 6 (480 steps, during LR warm-up) and 0.041 by
-epoch 10, then decreases slowly to about 0.032 over the remaining 290 epochs (final 200-step average 0.0317). The per-step loss is noisy because each step uses a random $t$, and the loss differs a lot between
-small and large $t$.
+epoch 10, then decreases slowly to about 0.032 over the remaining 290 epochs (final 200-step average 0.0317). The per-step loss is noisy because each step samples a random $t$.
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=0.62\linewidth]{loss_curve.pdf}
+\includegraphics[width=0.5\linewidth]{loss_curve.pdf}
 \caption{Training loss (log scale) with a 200-step moving average.}\label{fig:loss}
 \end{figure}
 
@@ -96,12 +91,21 @@ Cosine schedule, 300 epochs (24k steps) & 0.0659 & 122.8 & 1.83 \\
 Both models use the same DDIM seed, so tiles at the same position start from the same noise.}\label{fig:samples}
 \end{figure}
 
-\textbf{Discussion.} The base model's samples (Fig.~\ref{fig:samples}, middle) mostly have H\&E-like pink and purple staining, with dark nuclei in dense regions, wavy pink stroma, red-blood-cell-filled tiles and lacy, adipose-like regions, and show no visible repetition. Compared with a random sample of real images, which is almost entirely H\&E with sharp nuclei, the model produces more smooth, featureless tiles (about a quarter of the grid), softer nuclear boundaries, and a few brown, deep-blue or near-black tiles whose colors are rare or absent in the real data. With the same hyperparameters, the cosine schedule~\cite{nichol2021} roughly doubles FID (122.8 vs.\ 58.8) and lowers IS; many of its samples are nearly uniform patches (white, black, or saturated colors such as green and orange that do not occur in the real sample) with little tissue structure, and fewer than half show plausible cellular texture. Because DDIM is deterministic and both grids use the same seed, the two models start from the same noise for each tile: the cosine model keeps the coarse layout of each tile but loses its texture and realistic color. Its training loss (0.060 vs.\ 0.032) is not comparable, since the schedule changes how often each noise level is sampled. All other settings were chosen for the linear schedule, so this compares the schedules only under that setup. Note that IS uses an ImageNet classifier, so it is a weak signal
-for histopathology; the IS of the real data is the useful reference point. FID at $64\times64$ is not
-comparable to published numbers at other resolutions.
+\textbf{Discussion.} The linear model's samples (Fig.~\ref{fig:samples}, middle) have H\&E-like pink and
+purple staining, dark nuclei in dense regions, wavy stroma, red-blood-cell tiles and adipose-like regions,
+with no visible repetition. Compared with real images, which are almost all H\&E with sharp nuclei, about a
+quarter of the samples are smooth and featureless, nuclear boundaries are softer, and a few tiles are brown,
+deep blue or near black, colors that are rare or absent in the real data. The cosine schedule~\cite{nichol2021}
+roughly doubles FID and lowers IS: many of its samples are nearly uniform patches, some in colors absent from
+the real data (green, orange). Since DDIM is deterministic and both grids share a seed, each tile starts from
+the same noise; the cosine model keeps the coarse layout but loses texture and realistic color. Its higher
+training loss (0.060 vs.\ 0.032) is not comparable, as the schedule changes how often each noise level is
+sampled, and all other settings were chosen for the linear schedule. IS relies on an ImageNet classifier and
+is a weak signal here; the real-data IS is the useful reference, and FID at $64\times64$ is not comparable to
+published numbers at other resolutions.
 
-\small
-\begin{thebibliography}{9}
+\footnotesize
+\begin{thebibliography}{9}\setlength{\itemsep}{0pt}
 \bibitem{ho2020} J.~Ho, A.~Jain, P.~Abbeel. Denoising Diffusion Probabilistic Models. NeurIPS 2020.
 \bibitem{song2021} J.~Song, C.~Meng, S.~Ermon. Denoising Diffusion Implicit Models. ICLR 2021.
 \bibitem{nichol2021} A.~Nichol, P.~Dhariwal. Improved Denoising Diffusion Probabilistic Models. ICML 2021.

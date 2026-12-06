@@ -1,0 +1,15 @@
+# training outputs and data (large)
+runs/
+data/
+*.pt
+gen*/
+__pycache__/
+*.pyc
+.DS_Store
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.out
+report/*.pdf
+!report/loss_curve.pdf
+!report/report.pdf

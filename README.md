@@ -14,7 +14,9 @@ Sample quality is measured with FID and Inception Score using
 | Model                                   | FID, standard (2048-d) ↓ | FID, Ignite default ↓ | IS ↑ |
 | --------------------------------------- | ------------------------ | --------------------- | ---- |
 | Real images (reference)                 | –                        | –                     | 2.99 |
-| Linear β schedule, 300 epochs (24k steps, 3.2 h) | **58.8**        | **0.0295**            | **2.11** |
+| Linear β schedule, 300 epochs (24k steps, 3.2 h) | 58.8            | 0.0295                | 2.11 |
+| Linear β schedule, 600 epochs (48k steps)        | 35.8            | 0.0176                | 2.33 |
+| Linear β schedule, 900 epochs (72k steps, ~10 h) | **25.1**        | **0.0121**            | **2.51** |
 | Cosine β schedule, 300 epochs (24k steps)        | 122.8           | 0.0659                | 1.83 |
 
 **Two FIDs.** Ignite's default `FID()` is computed on InceptionV3's 1000-class softmax outputs, which gives
@@ -22,13 +24,17 @@ values far below the usual range. `evaluate.py` also reports the standard FID on
 (Heusel et al., 2017; the same features as pytorch-fid), which is the one to compare with other work. Inception is an
 ImageNet model, so IS is low even for real histopathology images; compare against the real-image IS.
 
+Training longer keeps improving the samples even though the loss plateaus near 0.032 by epoch 300; FID is
+still falling at 900 epochs. The 600/900-epoch models were obtained by resuming the 300-epoch run:
+`python train.py --data $DATA --out runs/ddpm64 --epochs 900 --keep_every 300 --resume`.
+
 Training with a fixed seed is reproducible: an independent rerun of the linear model gave identical scores.
 
-| Real (random sample) | Linear schedule | Cosine schedule |
-| --- | --- | --- |
-| ![real](report/real.png) | ![linear](report/samples.png) | ![cosine](report/cosine.png) |
+| Real (random sample) | Linear, 300 epochs | Linear, 900 epochs | Cosine, 300 epochs |
+| --- | --- | --- | --- |
+| ![real](report/real.png) | ![linear 300](report/samples.png) | ![linear 900](report/samples_900.png) | ![cosine](report/cosine.png) |
 
-Both models were sampled with the same DDIM seed, so tiles in the same position start from the same noise.
+All models were sampled with the same DDIM seed, so tiles in the same position start from the same noise.
 
 ## Code
 

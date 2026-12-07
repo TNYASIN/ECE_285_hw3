@@ -1,5 +1,5 @@
 % ECE 285 HW3 report. Two pages, NeurIPS format. Compile with neurips_2025.sty and the
-% four figures (real.png, samples.png, cosine.png, loss_curve.pdf) in this folder.
+% figures (real.png, samples.png, samples_900.png, cosine.png, loss_curve.pdf) in this folder.
 \documentclass{article}
 \usepackage[final]{neurips_2025}   % [final] shows your name; course reports are not anonymous
 \usepackage[utf8]{inputenc}
@@ -15,9 +15,10 @@
 
 \begin{abstract}
 We implement a denoising diffusion probabilistic model (DDPM)~\cite{ho2020} from scratch and train it on
-the Kaggle Histopathology collection (5{,}179 images) at $64\times64$ resolution. After 24k training steps
-(3.2 GPU hours) the model reaches FID 58.8 (2048-d Inception features) and Inception Score 2.11 on 5{,}000
-generated samples, against an IS of 2.99 for real images. We also compare linear and cosine noise schedules. Code: \url{https://github.com/TNYASIN/ECE_285_hw3}.
+the Kaggle Histopathology collection (5{,}179 images) at $64\times64$ resolution. After 72k training steps
+(about 10 GPU hours) the model reaches FID 25.1 (2048-d Inception features) and Inception Score 2.51 on
+5{,}000 generated samples, against an IS of 2.99 for real images. We also study training length and compare
+linear and cosine noise schedules. Code: \url{https://github.com/TNYASIN/ECE_285_hw3}.
 \end{abstract}
 
 \section{Method}
@@ -33,7 +34,7 @@ which uses the same trained network as ancestral DDPM sampling ($T$ steps, also 
 \section{Experimental setup}
 Images were resized (shorter side) and center-cropped to $64\times64$, scaled to $[-1,1]$, and augmented
 with random flips and $90^\circ$ rotations, since tissue has no canonical orientation.
-Table~\ref{tab:hp} lists the hyperparameters. The base run took 3.2\,h on one NVIDIA T4 GPU (Kaggle). With a fixed seed, an independent rerun reproduced the same FID and IS to all printed digits.
+Table~\ref{tab:hp} lists the hyperparameters. The base run (300 epochs) took 3.2\,h on one NVIDIA T4 GPU (Kaggle); we then resumed it to 900 epochs (about 10\,h in total). With a fixed seed, an independent rerun reproduced the same FID and IS to all printed digits.
 
 \begin{table}[h]
 \centering\small
@@ -45,7 +46,7 @@ Base channels / mult. & 64 / (1,2,3,4) & $\beta$ schedule & linear, $10^{-4}\!\t
 Res. blocks per level & 2 & Optimizer & AdamW, lr $2\times10^{-4}$ \\
 Attention resolution & $16\times16$ & LR warm-up & 1000 steps \\
 Dropout & 0.1 & Batch size & 64 \\
-Parameters & 20.76\,M & Epochs / steps & 300 / 24k (base) \\
+Parameters & 20.76\,M & Epochs / steps & 300--900 / 24k--72k \\
 EMA decay & 0.999 & Grad. clip / precision & 1.0 / fp16 AMP \\
 \bottomrule
 \end{tabular}
@@ -54,12 +55,12 @@ EMA decay & 0.999 & Grad. clip / precision & 1.0 / fp16 AMP \\
 \section{Results}
 \textbf{Training loss.} Figure~\ref{fig:loss} shows $L_{\text{simple}}$ per step. The epoch-average loss
 falls quickly from 0.99 in the first epoch to 0.056 by epoch 6 (480 steps, during LR warm-up) and 0.041 by
-epoch 10, then decreases slowly to about 0.032 over the remaining 290 epochs (final 200-step average 0.0317). The per-step loss is noisy because each step samples a random $t$.
+epoch 10, then decreases slowly to about 0.032 by epoch 300 and stays near 0.03 for the remaining 600 epochs. The per-step loss is noisy because each step samples a random $t$.
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.5\linewidth]{loss_curve.pdf}
-\caption{Training loss (log scale) with a 200-step moving average.}\label{fig:loss}
+\caption{Training loss of the linear model over 900 epochs (72k steps; log scale), 200-step moving average.}\label{fig:loss}
 \end{figure}
 
 \textbf{Sample quality.} We compute FID and IS with PyTorch-Ignite on 5{,}000 generated vs.\ 5{,}000 real
@@ -77,6 +78,8 @@ usual range, so we also report the standard FID on 2048-d pool features~\cite{he
 \midrule
 Real images (reference) & -- & -- & 2.99 \\
 Linear schedule, 300 epochs (24k steps) & 0.0295 & 58.8 & 2.11 \\
+Linear schedule, 600 epochs (48k steps) & 0.0176 & 35.8 & 2.33 \\
+Linear schedule, 900 epochs (72k steps) & \textbf{0.0121} & \textbf{25.1} & \textbf{2.51} \\
 Cosine schedule, 300 epochs (24k steps) & 0.0659 & 122.8 & 1.83 \\
 \bottomrule
 \end{tabular}
@@ -84,17 +87,23 @@ Cosine schedule, 300 epochs (24k steps) & 0.0659 & 122.8 & 1.83 \\
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=0.32\linewidth]{real.png}\hfill
-\includegraphics[width=0.32\linewidth]{samples.png}\hfill
-\includegraphics[width=0.32\linewidth]{cosine.png}
-\caption{Left: 64 random real training images. Middle: linear schedule, 300 epochs. Right: cosine schedule, 300 epochs.
-Both models use the same DDIM seed, so tiles at the same position start from the same noise.}\label{fig:samples}
+\includegraphics[width=0.245\linewidth]{real.png}\hfill
+\includegraphics[width=0.245\linewidth]{samples.png}\hfill
+\includegraphics[width=0.245\linewidth]{samples_900.png}\hfill
+\includegraphics[width=0.245\linewidth]{cosine.png}
+\caption{Left to right: 64 random real images; linear schedule after 300 and after 900 epochs; cosine schedule
+after 300 epochs. All models use the same DDIM seed, so tiles at the same position start from the same noise.}\label{fig:samples}
 \end{figure}
 
-\textbf{Discussion.} The linear model's samples (Fig.~\ref{fig:samples}, middle) have H\&E-like pink and
+\textbf{Discussion.} Training longer helps substantially: resuming the linear model from 300 to 600 and 900
+epochs lowers FID from 58.8 to 35.8 and 25.1 and raises IS from 2.11 to 2.51, even though the training loss
+had already plateaued near 0.032 by epoch 300, so the loss is a poor indicator of sample quality. FID is still
+falling at 900 epochs, so longer training would likely help further. The samples show the same trend
+(Fig.~\ref{fig:samples}): many tiles that are smooth at 300 epochs contain cells at 900, and nuclei are sharper.
+The 300-epoch linear model's samples (second panel) have H\&E-like pink and
 purple staining, dark nuclei in dense regions, wavy stroma, red-blood-cell tiles and adipose-like regions,
 with no visible repetition. Compared with real images, which are almost all H\&E with sharp nuclei, about a
-quarter of the samples are smooth and featureless, nuclear boundaries are softer, and a few tiles are brown,
+quarter of the samples are smooth and featureless (about one in seven at 900 epochs), nuclear boundaries are softer, and a few tiles are brown,
 deep blue or near black, colors that are rare or absent in the real data. The cosine schedule~\cite{nichol2021}
 roughly doubles FID and lowers IS: many of its samples are nearly uniform patches, some in colors absent from
 the real data (green, orange). Since DDIM is deterministic and both grids share a seed, each tile starts from
